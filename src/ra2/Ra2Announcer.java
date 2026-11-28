@@ -3,7 +3,10 @@ package ra2;
 import arc.Core;
 import arc.Events;
 import arc.graphics.Color;
+import arc.graphics.Texture;
 import arc.graphics.g2d.TextureRegion;
+import arc.scene.style.Drawable;
+import arc.scene.style.TextureRegionDrawable;
 import arc.scene.Element;
 import arc.scene.event.ChangeListener;
 import arc.scene.ui.Image;
@@ -36,6 +39,7 @@ import mindustry.game.EventType.WinEvent;
 import mindustry.game.EventType.WorldLoadEvent;
 import mindustry.game.SpawnGroup;
 import mindustry.gen.Building;
+import mindustry.gen.Icon;
 import mindustry.gen.Tex;
 import mindustry.gen.Unit;
 import mindustry.type.UnitType;
@@ -48,6 +52,7 @@ import mindustry.world.blocks.power.PowerGraph;
 import mindustry.world.blocks.storage.CoreBlock;
 import mindustry.world.blocks.units.UnitFactory;
 import mindustry.mod.Mod;
+import mindustry.mod.Mods;
 
 import static mindustry.Vars.*;
 
@@ -112,8 +117,27 @@ public class Ra2Announcer extends Mod{
         ControlWatch.register();
         registerEvents();
         if(!bekBundled){
-            ui.settings.addCategory(Core.bundle.get("ra2ann.settings.name", "RA2 Announcer"), this::bekBuildSettings);
+            ui.settings.addCategory(Core.bundle.get("ra2ann.settings.name", "RA2 Announcer"), settingsCategoryIcon(), this::bekBuildSettings);
         }
+    }
+
+    /** 设置菜单左侧分类图标:直接复用本模组的 icon.png(原版红警2镰刀锤子徽),加载失败时回退到齿轮图标。 */
+    private static Drawable settingsCategoryIcon(){
+        try{
+            Mods.LoadedMod mod = mods == null ? null : mods.getMod(Ra2Announcer.class);
+            if(mod != null){
+                if(mod.iconTexture != null){
+                    return new TextureRegionDrawable(new TextureRegion(mod.iconTexture));
+                }
+                if(mod.root != null && mod.root.child("icon.png").exists()){
+                    Texture tex = new Texture(mod.root.child("icon.png"));
+                    tex.setFilter(Texture.TextureFilter.linear);
+                    return new TextureRegionDrawable(new TextureRegion(tex));
+                }
+            }
+        }catch(Throwable ignored){
+        }
+        return Icon.settings;
     }
 
     /** Re-resolves every clip after the name-pack language changed. */
