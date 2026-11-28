@@ -87,37 +87,50 @@ public final class EventFeedOverlay{
         ensureAttached();
     }
 
-    /** 队伍来源标签:带队名时显示“队伍·黄队”,缺失时回退为“队伍”。 */
-    static String teamSource(Team team){
-        if(team == null) return Core.bundle.get("ra2ann.source.team", "Team");
+    /** 消息来源:文本 + 可选颜色(仅队伍来源携带队伍色,地图/服务器/系统为 null 使用中性默认色)。 */
+    static final class Source{
+        final String text;
+        final Color color;
+
+        Source(String text, Color color){
+            this.text = cleanSourceText(text);
+            this.color = color;
+        }
+    }
+
+    /** 队伍来源标签:带队名时显示“队伍·黄队”并附带该队伍颜色,缺失时回退为“队伍”。 */
+    static Source teamSource(Team team){
+        if(team == null) return new Source(Core.bundle.get("ra2ann.source.team", "Team"), null);
         String name = "";
         try{
             name = cleanSourceText(team.localized());
         }catch(Throwable ignored){
         }
         if(name.isEmpty()) name = cleanSourceText(team.name);
-        if(name.isEmpty()) return Core.bundle.get("ra2ann.source.team", "Team");
-        return Core.bundle.format("ra2ann.source.team.named", name);
+        String label = name.isEmpty()
+            ? Core.bundle.get("ra2ann.source.team", "Team")
+            : Core.bundle.format("ra2ann.source.team.named", name);
+        return new Source(label, team.color);
     }
 
-    /** 地图来源标签(波次、地图目标、战役区块等)。 */
-    static String mapSource(){
-        return Core.bundle.get("ra2ann.source.map", "Map");
+    /** 地图来源标签(波次、地图目标、战役区块等),不使用特殊颜色。 */
+    static Source mapSource(){
+        return new Source(Core.bundle.get("ra2ann.source.map", "Map"), null);
     }
 
-    /** 服务器来源标签。 */
-    static String serverSource(){
-        return Core.bundle.get("ra2ann.source.server", "Server");
+    /** 服务器来源标签,不使用特殊颜色。 */
+    static Source serverSource(){
+        return new Source(Core.bundle.get("ra2ann.source.server", "Server"), null);
     }
 
-    /** 多人联机时归为“服务器”,单人本地归为“地图”。 */
-    static String serverOrMapSource(){
+    /** 多人联机时归为“服务器”,单人本地归为“地图”,均不使用特殊颜色。 */
+    static Source serverOrMapSource(){
         return net != null && net.active() ? serverSource() : mapSource();
     }
 
-    /** 系统/测试来源标签。 */
-    static String systemSource(){
-        return Core.bundle.get("ra2ann.source.system", "System");
+    /** 系统/测试来源标签,不使用特殊颜色。 */
+    static Source systemSource(){
+        return new Source(Core.bundle.get("ra2ann.source.system", "System"), null);
     }
 
     private static String cleanSourceText(String text){
@@ -127,10 +140,14 @@ public final class EventFeedOverlay{
     }
 
     public static void show(String message, float worldX, float worldY, TextureRegion icon, String markerText, String colorKey){
-        show(message, worldX, worldY, icon, markerText, colorKey, null);
+        show(message, worldX, worldY, icon, markerText, colorKey, (Source)null);
     }
 
     public static void show(String message, float worldX, float worldY, TextureRegion icon, String markerText, String colorKey, String source){
+        show(message, worldX, worldY, icon, markerText, colorKey, source == null ? null : new Source(source, null));
+    }
+
+    static void show(String message, float worldX, float worldY, TextureRegion icon, String markerText, String colorKey, Source source){
         if(message == null || message.trim().isEmpty()) return;
 
         boolean cards = Core.settings.getBool("ra2ann-ui-enabled", true);
@@ -150,10 +167,11 @@ public final class EventFeedOverlay{
         float markerDuration = Math.max(0.5f, Core.settings.getInt("ra2ann-marker-duration", 8)) * 60f;
 
         String marker = markerText == null ? shortText(message) : markerText;
-        String cleanSource = cleanSourceText(source);
+        String cleanSource = source == null ? "" : source.text;
+        Color sourceColor = source == null ? null : source.color;
         if(root.refresh(message, marker, worldX, worldY, hasPosition, now + panelDuration, now + markerDuration, cleanSource)) return;
 
-        root.add(new Entry(message, marker, cleanSource,
+        root.add(new Entry(message, marker, cleanSource, sourceColor,
             worldX, worldY, hasPosition, icon, colorKey, now, now + panelDuration, now + markerDuration));
     }
 
@@ -454,6 +472,7 @@ public final class EventFeedOverlay{
         final String message;
         String markerText;
         final String source;
+        final Color sourceColor;
         float worldX, worldY;
         boolean hasPosition;
         final TextureRegion icon;
@@ -462,11 +481,12 @@ public final class EventFeedOverlay{
         float panelUntil, markerUntil;
         AnnouncementCard card;
 
-        Entry(String message, String markerText, String source, float worldX, float worldY, boolean hasPosition,
+        Entry(String message, String markerText, String source, Color sourceColor, float worldX, float worldY, boolean hasPosition,
               TextureRegion icon, String colorKey, float addedAt, float panelUntil, float markerUntil){
             this.message = message;
             this.markerText = markerText;
             this.source = source == null ? "" : source;
+            this.sourceColor = sourceColor == null ? null : new Color(sourceColor);
             this.worldX = worldX;
             this.worldY = worldY;
             this.hasPosition = hasPosition;
@@ -508,7 +528,11 @@ public final class EventFeedOverlay{
                 sourceLabel.setWrap(false);
                 sourceLabel.setEllipsis("…");
                 sourceLabel.setAlignment(Align.right, Align.right);
-                sourceLabel.setColor(0.92f, 0.92f, 0.92f, opacity() * 0.88f);
+                if(entry.sourceColor != null){
+                    sourceLabel.setColor(entry.sourceColor.r, entry.sourceColor.g, entry.sourceColor.b, opacity() * 0.95f);
+                }else{
+                    sourceLabel.setColor(0.92f, 0.92f, 0.92f, opacity() * 0.88f);
+                }
                 add(sourceLabel).right().top().padLeft(Scl.scl(8f)).padRight(Scl.scl(2f)).maxWidth(width * 0.36f);
             }else{
                 sourceLabel = null;
@@ -524,7 +548,7 @@ public final class EventFeedOverlay{
             float sourceWidth = 0f;
             if(sourceLabel != null){
                 sourceLabel.setFontScale(scale * 0.72f);
-                sourceLabel.color.a = opacity() * 0.88f;
+                sourceLabel.color.a = opacity() * (entry.sourceColor != null ? 0.95f : 0.88f);
                 sourceLabel.pack();
                 sourceWidth = Math.min(sourceLabel.getPrefWidth(), width * 0.36f) + Scl.scl(12f);
             }
@@ -587,7 +611,7 @@ public final class EventFeedOverlay{
                 float by = y + sourceLabel.y - padY;
                 float bw = sourceLabel.getWidth() + padX * 2f;
                 float bh = sourceLabel.getHeight() + padY * 2f;
-                Draw.color(borderColor, alpha * 0.48f);
+                Draw.color(borderColor, alpha * 0.62f);
                 Fill.rect(bx + bw / 2f, by + bh / 2f, bw, bh);
                 Draw.color(panelDark, alpha * 0.75f);
                 Fill.rect(bx + bw / 2f, by + bh - t / 2f, bw, t);

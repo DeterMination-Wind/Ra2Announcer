@@ -183,7 +183,7 @@ public class Ra2Announcer extends Mod{
             }
             if(isMissile(e.unit) || e.unit.type == null) return;
 
-            String source = EventFeedOverlay.teamSource(e.unit.team);
+            EventFeedOverlay.Source source = EventFeedOverlay.teamSource(e.unit.team);
             if(e.unit.isBoss() && Core.settings.getBool("ra2ann-boss", true)){
                 String name = e.unit.type.localizedName;
                 showCard(Core.bundle.format("ra2ann.boss.kill.line", name), e.unit.x, e.unit.y, e.unit.type.uiIcon, name, "ra2ann-attack-color", source);
@@ -236,7 +236,7 @@ public class Ra2Announcer extends Mod{
             }
             if(build.block == null) return;
 
-            String source = EventFeedOverlay.teamSource(build.team);
+            EventFeedOverlay.Source source = EventFeedOverlay.teamSource(build.team);
             if(build instanceof CoreBlock.CoreBuild && Core.settings.getBool("ra2ann-enemy-base", true)){
                 String name = build.block.localizedName;
                 showCard(Core.bundle.format("ra2ann.enemy.base.line", name), e.tile.worldx(), e.tile.worldy(), build.block.uiIcon, name, "ra2ann-attack-color", source);
@@ -260,7 +260,7 @@ public class Ra2Announcer extends Mod{
 
             int plan = (Integer)e.value;
             UnitType unit = plan >= 0 && plan < factory.plans.size ? factory.plans.get(plan).unit : null;
-            String source = EventFeedOverlay.teamSource(build.team);
+            EventFeedOverlay.Source source = EventFeedOverlay.teamSource(build.team);
 
             if(unit == null){
                 String factoryName = build.block.localizedName;
@@ -686,11 +686,11 @@ public class Ra2Announcer extends Mod{
         }
     }
 
-    private String friendlyTeamSource(){
+    private EventFeedOverlay.Source friendlyTeamSource(){
         return EventFeedOverlay.teamSource(player == null ? null : player.team());
     }
 
-    private void showAtCore(String messageKey, long cooldown, String sound, String colorKey, String cooldownKey, String source){
+    private void showAtCore(String messageKey, long cooldown, String sound, String colorKey, String cooldownKey, EventFeedOverlay.Source source){
         announceAtCore(Core.bundle.get(messageKey, sound), cooldown, sound, colorKey, cooldownKey, source);
     }
 
@@ -698,7 +698,7 @@ public class Ra2Announcer extends Mod{
      * 卡片文字 + 语音一起播报:卡片负责“准确播报”(具体名称、数量、波及对象),
      * 语音只播索菲亚的固定台词,名称片段由 {@code ra2ann-voice-names} 决定是否附上。
      */
-    private void announceAtCore(String message, long cooldown, String sound, String colorKey, String cooldownKey, String source, String... nameClips){
+    private void announceAtCore(String message, long cooldown, String sound, String colorKey, String cooldownKey, EventFeedOverlay.Source source, String... nameClips){
         float x = Float.NaN, y = Float.NaN;
         if(player != null && player.team() != null && player.team().core() != null){
             x = player.team().core().x;
@@ -707,7 +707,7 @@ public class Ra2Announcer extends Mod{
         announceAt(message, x, y, cooldown, sound, colorKey, cooldownKey, source, nameClips);
     }
 
-    private void announceAt(String message, float x, float y, long cooldown, String sound, String colorKey, String cooldownKey, String source, String... nameClips){
+    private void announceAt(String message, float x, float y, long cooldown, String sound, String colorKey, String cooldownKey, EventFeedOverlay.Source source, String... nameClips){
         showCard(message, x, y, null, null, colorKey, source);
         Seq<String> keys = new Seq<>();
         keys.add(sound);
@@ -717,7 +717,7 @@ public class Ra2Announcer extends Mod{
         Announcer.chain(Announcer.P_ALARM, cooldown, cooldownKey, keys.toArray(String.class));
     }
 
-    private void showCard(String message, float x, float y, TextureRegion icon, String markerText, String colorKey, String source){
+    private void showCard(String message, float x, float y, TextureRegion icon, String markerText, String colorKey, EventFeedOverlay.Source source){
         if(!Announcer.enabled() || !state.isGame()) return;
         EventFeedOverlay.show(message, x, y, icon, markerText, colorKey, source);
     }
