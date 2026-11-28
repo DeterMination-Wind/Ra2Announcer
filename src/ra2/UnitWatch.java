@@ -205,7 +205,7 @@ final class UnitWatch{
 
         MonitorBanner.show(title, line, icon);
         EventFeedOverlay.show(Core.bundle.format("ra2ann.monitor.card", unitName, line),
-            x, y, icon, unitName, "ra2ann-attack-color");
+            x, y, icon, unitName, "ra2ann-attack-color", EventFeedOverlay.teamSource(unit.team));
         Announcer.play(Announcer.P_ALARM, 0L, null, "ann_unit_lost");
     }
 

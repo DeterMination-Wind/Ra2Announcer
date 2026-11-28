@@ -21,10 +21,12 @@ import arc.struct.Seq;
 import arc.util.Align;
 import arc.util.Time;
 import arc.util.pooling.Pools;
+import mindustry.game.Team;
 import mindustry.graphics.Layer;
 import mindustry.ui.Fonts;
 import mindustry.ui.Styles;
 
+import static mindustry.Vars.net;
 import static mindustry.Vars.state;
 import static mindustry.Vars.ui;
 
@@ -61,6 +63,7 @@ public final class EventFeedOverlay{
         {"ra2ann-loss-unit-color", "ra2ann-loss-unit-bg", "b51f2a"},
         {"ra2ann-loss-block-color", "ra2ann-loss-block-bg", "9aa0a6"},
         {"ra2ann-high-value-color", "ra2ann-high-value-bg", "ffb347"},
+        {"ra2ann-friendly-high-value-color", "ra2ann-friendly-high-value-bg", "ff3b5c"},
         {"ra2ann-factory-color", "ra2ann-factory-bg", "64a0ff"},
         {"ra2ann-unit-ready-color", "ra2ann-unit-ready-bg", "64a0ff"},
         {"ra2ann-miner-color", "ra2ann-miner-bg", "ffd166"},
@@ -84,7 +87,50 @@ public final class EventFeedOverlay{
         ensureAttached();
     }
 
+    /** 队伍来源标签:带队名时显示“队伍·黄队”,缺失时回退为“队伍”。 */
+    static String teamSource(Team team){
+        if(team == null) return Core.bundle.get("ra2ann.source.team", "Team");
+        String name = "";
+        try{
+            name = cleanSourceText(team.localized());
+        }catch(Throwable ignored){
+        }
+        if(name.isEmpty()) name = cleanSourceText(team.name);
+        if(name.isEmpty()) return Core.bundle.get("ra2ann.source.team", "Team");
+        return Core.bundle.format("ra2ann.source.team.named", name);
+    }
+
+    /** 地图来源标签(波次、地图目标、战役区块等)。 */
+    static String mapSource(){
+        return Core.bundle.get("ra2ann.source.map", "Map");
+    }
+
+    /** 服务器来源标签。 */
+    static String serverSource(){
+        return Core.bundle.get("ra2ann.source.server", "Server");
+    }
+
+    /** 多人联机时归为“服务器”,单人本地归为“地图”。 */
+    static String serverOrMapSource(){
+        return net != null && net.active() ? serverSource() : mapSource();
+    }
+
+    /** 系统/测试来源标签。 */
+    static String systemSource(){
+        return Core.bundle.get("ra2ann.source.system", "System");
+    }
+
+    private static String cleanSourceText(String text){
+        if(text == null) return "";
+        String out = text.replaceAll("\\[[^\\]]*\\]", "").replace('\n', ' ').replace('\r', ' ').trim();
+        return out;
+    }
+
     public static void show(String message, float worldX, float worldY, TextureRegion icon, String markerText, String colorKey){
+        show(message, worldX, worldY, icon, markerText, colorKey, null);
+    }
+
+    public static void show(String message, float worldX, float worldY, TextureRegion icon, String markerText, String colorKey, String source){
         if(message == null || message.trim().isEmpty()) return;
 
         boolean cards = Core.settings.getBool("ra2ann-ui-enabled", true);
@@ -104,9 +150,10 @@ public final class EventFeedOverlay{
         float markerDuration = Math.max(0.5f, Core.settings.getInt("ra2ann-marker-duration", 8)) * 60f;
 
         String marker = markerText == null ? shortText(message) : markerText;
-        if(root.refresh(message, marker, worldX, worldY, hasPosition, now + panelDuration, now + markerDuration)) return;
+        String cleanSource = cleanSourceText(source);
+        if(root.refresh(message, marker, worldX, worldY, hasPosition, now + panelDuration, now + markerDuration, cleanSource)) return;
 
-        root.add(new Entry(message, marker,
+        root.add(new Entry(message, marker, cleanSource,
             worldX, worldY, hasPosition, icon, colorKey, now, now + panelDuration, now + markerDuration));
     }
 
@@ -142,6 +189,10 @@ public final class EventFeedOverlay{
         root.name = rootName;
         ui.hudGroup.addChild(root);
         root.toFront();
+    }
+
+    private static boolean showSource(){
+        return Core.settings.getBool("ra2ann-ui-show-source", true);
     }
 
     private static float panelWidth(){
@@ -295,6 +346,7 @@ public final class EventFeedOverlay{
         float lastWidth = -1f;
         float lastScale = -1f;
         float lastOpacity = -1f;
+        boolean lastShowSource = true;
 
         HudRoot(){
             setFillParent(true);
@@ -311,10 +363,11 @@ public final class EventFeedOverlay{
         }
 
         /** @return true when an identical alert is still fresh and was extended instead of duplicated */
-        boolean refresh(String message, String markerText, float worldX, float worldY, boolean hasPosition, float panelUntil, float markerUntil){
+        boolean refresh(String message, String markerText, float worldX, float worldY, boolean hasPosition,
+                        float panelUntil, float markerUntil, String source){
             for(int i = entries.size - 1; i >= 0; i--){
                 Entry entry = entries.get(i);
-                if(!entry.message.equals(message) || Time.time - entry.addedAt > DEDUP_TICKS) continue;
+                if(!entry.message.equals(message) || !entry.source.equals(source) || Time.time - entry.addedAt > DEDUP_TICKS) continue;
                 entry.panelUntil = Math.max(entry.panelUntil, panelUntil);
                 entry.markerUntil = Math.max(entry.markerUntil, markerUntil);
                 //同一条消息续期时把标记挪到本次事件的位置,否则连线会一直指向第一次出现的地点
@@ -348,6 +401,7 @@ public final class EventFeedOverlay{
             lastMaxEntries = limit;
             lastWidth = width;
             lastScale = scale;
+            lastShowSource = showSource();
             layoutCards();
         }
 
@@ -387,6 +441,7 @@ public final class EventFeedOverlay{
             || Math.abs(lastWidth - panelWidth()) > 0.5f
             || Math.abs(lastScale - panelScale()) > 0.001f
             || Math.abs(lastOpacity - opacity()) > 0.001f
+            || lastShowSource != showSource()
             || changed){
                 lastOpacity = opacity();
                 rebuildCards();
@@ -398,6 +453,7 @@ public final class EventFeedOverlay{
     private static class Entry{
         final String message;
         String markerText;
+        final String source;
         float worldX, worldY;
         boolean hasPosition;
         final TextureRegion icon;
@@ -406,10 +462,11 @@ public final class EventFeedOverlay{
         float panelUntil, markerUntil;
         AnnouncementCard card;
 
-        Entry(String message, String markerText, float worldX, float worldY, boolean hasPosition,
+        Entry(String message, String markerText, String source, float worldX, float worldY, boolean hasPosition,
               TextureRegion icon, String colorKey, float addedAt, float panelUntil, float markerUntil){
             this.message = message;
             this.markerText = markerText;
+            this.source = source == null ? "" : source;
             this.worldX = worldX;
             this.worldY = worldY;
             this.hasPosition = hasPosition;
@@ -424,6 +481,7 @@ public final class EventFeedOverlay{
     private static class AnnouncementCard extends Table{
         private final Entry entry;
         private final Label label;
+        private final Label sourceLabel;
         private final Image icon;
         private final float width;
 
@@ -444,6 +502,18 @@ public final class EventFeedOverlay{
             label.setWrap(true);
             label.setAlignment(Align.left, Align.left);
             add(label).growX().minWidth(0f).left().top();
+
+            if(showSource() && !entry.source.isEmpty()){
+                sourceLabel = new Label(entry.source, Styles.outlineLabel);
+                sourceLabel.setWrap(false);
+                sourceLabel.setEllipsis("…");
+                sourceLabel.setAlignment(Align.right, Align.right);
+                sourceLabel.setColor(0.92f, 0.92f, 0.92f, opacity() * 0.88f);
+                add(sourceLabel).right().top().padLeft(Scl.scl(8f)).padRight(Scl.scl(2f)).maxWidth(width * 0.36f);
+            }else{
+                sourceLabel = null;
+            }
+
             setWidth(width);
             refreshLayout(scale);
         }
@@ -451,7 +521,14 @@ public final class EventFeedOverlay{
         void refreshLayout(float scale){
             label.setFontScale(scale);
             label.color.a = opacity();
-            float contentWidth = Math.max(Scl.scl(40f), width - Scl.scl(24f) - (icon == null ? 0f : Scl.scl(38f)));
+            float sourceWidth = 0f;
+            if(sourceLabel != null){
+                sourceLabel.setFontScale(scale * 0.72f);
+                sourceLabel.color.a = opacity() * 0.88f;
+                sourceLabel.pack();
+                sourceWidth = Math.min(sourceLabel.getPrefWidth(), width * 0.36f) + Scl.scl(12f);
+            }
+            float contentWidth = Math.max(Scl.scl(40f), width - Scl.scl(24f) - (icon == null ? 0f : Scl.scl(38f)) - sourceWidth);
             label.setWidth(contentWidth);
             invalidateHierarchy();
             setHeight(Math.max(Scl.scl(40f), getPrefHeight()));
@@ -501,6 +578,24 @@ public final class EventFeedOverlay{
             //左侧 4px 事件类型强调条
             Draw.color(accent, alpha);
             Fill.rect(x + Scl.scl(3f), y + h / 2f, Scl.scl(4f), Math.max(Scl.scl(8f), h - Scl.scl(6f)));
+
+            //右上角消息来源暗底徽标,与主体文字区分
+            if(sourceLabel != null && sourceLabel.getWidth() > 0f && sourceLabel.getHeight() > 0f){
+                float padX = Scl.scl(4f);
+                float padY = Scl.scl(1.5f);
+                float bx = x + sourceLabel.x - padX;
+                float by = y + sourceLabel.y - padY;
+                float bw = sourceLabel.getWidth() + padX * 2f;
+                float bh = sourceLabel.getHeight() + padY * 2f;
+                Draw.color(borderColor, alpha * 0.48f);
+                Fill.rect(bx + bw / 2f, by + bh / 2f, bw, bh);
+                Draw.color(panelDark, alpha * 0.75f);
+                Fill.rect(bx + bw / 2f, by + bh - t / 2f, bw, t);
+                Fill.rect(bx + bw / 2f, by + t / 2f, bw, t);
+                Fill.rect(bx + t / 2f, by + bh / 2f, t, bh);
+                Fill.rect(bx + bw - t / 2f, by + bh / 2f, t, bh);
+            }
+
             Draw.reset();
             super.draw();
         }

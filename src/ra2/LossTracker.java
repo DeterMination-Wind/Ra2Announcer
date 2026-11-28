@@ -112,7 +112,8 @@ final class LossTracker{
             EventFeedOverlay.show(message,
                 total == 0 ? Float.NaN : x / total, total == 0 ? Float.NaN : y / total,
                 top.icon, top.displayName,
-                kind == LossKind.UNIT ? "ra2ann-loss-unit-color" : "ra2ann-loss-block-color");
+                kind == LossKind.UNIT ? "ra2ann-loss-unit-color" : "ra2ann-loss-block-color",
+                EventFeedOverlay.teamSource(player == null ? null : player.team()));
 
             // 详细类别:损失台词后面接上损失最重的那一型的名称
             if(kind == LossKind.UNIT){

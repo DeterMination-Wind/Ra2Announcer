@@ -57,7 +57,8 @@ final class ControlWatch{
         String who = plainName(event.player);
         String message = Core.bundle.format(enemy ? "ra2ann.building.command.enemy.line" : "ra2ann.building.command.friendly.line", who, name);
         EventFeedOverlay.show(message, build.x, build.y, build.block.uiIcon, name,
-            enemy ? "ra2ann-control-color" : "ra2ann-control-friendly-color");
+            enemy ? "ra2ann-control-color" : "ra2ann-control-friendly-color",
+            EventFeedOverlay.teamSource(event.player.team()));
         Announcer.chain(Announcer.P_CONTROL, 0L, null,
             enemy ? "ann_control_building" : "ann_control_friendly", "name-block-" + build.block.name);
     }
@@ -80,7 +81,8 @@ final class ControlWatch{
             String name = build.block.localizedName;
             String message = Core.bundle.format(enemy ? "ra2ann.control.enemy.line" : "ra2ann.control.friendly.line", who, name);
             EventFeedOverlay.show(message, build.x, build.y, build.block.uiIcon, name,
-                enemy ? "ra2ann-control-color" : "ra2ann-control-friendly-color");
+                enemy ? "ra2ann-control-color" : "ra2ann-control-friendly-color",
+                EventFeedOverlay.teamSource(controller.team()));
             Announcer.chain(Announcer.P_CONTROL, 0L, null,
                 enemy ? "ann_control_building" : "ann_control_friendly", "name-block-" + build.block.name);
         }else if(unit.type != null){
@@ -89,7 +91,8 @@ final class ControlWatch{
             String name = unit.type.localizedName;
             String message = Core.bundle.format(enemy ? "ra2ann.control.enemy.line" : "ra2ann.control.friendly.line", who, name);
             EventFeedOverlay.show(message, unit.x, unit.y, unit.type.uiIcon, name,
-                enemy ? "ra2ann-control-color" : "ra2ann-control-friendly-color");
+                enemy ? "ra2ann-control-color" : "ra2ann-control-friendly-color",
+                EventFeedOverlay.teamSource(controller.team()));
             Announcer.chain(Announcer.P_CONTROL, 0L, null,
                 enemy ? Ra2Announcer.categoryLine(unit.type) : "ann_control_friendly",
                 "name-unit-" + unit.type.name);

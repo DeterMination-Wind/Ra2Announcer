@@ -8,6 +8,7 @@ import arc.struct.Seq;
 import arc.util.Interval;
 import arc.util.Time;
 import mindustry.ai.types.CommandAI;
+import mindustry.game.Team;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
 import mindustry.type.UnitType;
@@ -154,14 +155,16 @@ final class ThreatScanner{
                 lastCoreThreatAt = now;
                 announcedAt.put(cluster.team + ":" + dominant.name, now);
                 String message = Core.bundle.format("ra2ann.core.threat.line", item);
-                EventFeedOverlay.show(message, cx / total, cy / total, dominant.uiIcon, dominant.localizedName, "ra2ann-core-threat-color");
+                EventFeedOverlay.show(message, cx / total, cy / total, dominant.uiIcon, dominant.localizedName, "ra2ann-core-threat-color",
+                    EventFeedOverlay.teamSource(Team.get(cluster.team)));
                 Announcer.chain(Announcer.P_ATTACK, 0L, null,
                     Ra2Announcer.categoryLine(dominant), "name-unit-" + dominant.name, "ann_core_threat");
             }else{
                 if(total < minCount) continue;
                 announcedAt.put(cluster.team + ":" + dominant.name, now);
                 String message = Core.bundle.format("ra2ann.enemy.force.line", item);
-                EventFeedOverlay.show(message, cx / total, cy / total, dominant.uiIcon, dominant.localizedName, "ra2ann-attack-color");
+                EventFeedOverlay.show(message, cx / total, cy / total, dominant.uiIcon, dominant.localizedName, "ra2ann-attack-color",
+                    EventFeedOverlay.teamSource(Team.get(cluster.team)));
                 Announcer.chain(Announcer.P_ATTACK, 0L, null,
                     Ra2Announcer.categoryLine(dominant), "name-unit-" + dominant.name);
             }

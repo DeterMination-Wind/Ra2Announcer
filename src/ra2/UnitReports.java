@@ -98,7 +98,8 @@ final class UnitReports{
 
         Pending top = list.first();
         String message = Core.bundle.format("ra2ann.unit.ready.batch", Texts.list(labels(list), Math.max(0, list.size - MAX_LISTED)));
-        EventFeedOverlay.show(message, top.x, top.y, top.icon, top.type.localizedName, "ra2ann-unit-ready-color");
+        EventFeedOverlay.show(message, top.x, top.y, top.icon, top.type.localizedName, "ra2ann-unit-ready-color",
+            EventFeedOverlay.teamSource(player == null ? null : player.team()));
 
         long cooldown = Math.max(3, Core.settings.getInt("ra2ann-ready-cooldown", 12)) * 1000L;
         if(!cooldownOk(readyAnnounced, top.type.name, cooldown)) return;
@@ -133,7 +134,8 @@ final class UnitReports{
         String key = mining ? "ra2ann.miner.attack.batch" : "ra2ann.unit.attack.batch";
         String message = Core.bundle.format(key, Texts.list(labels(list), Math.max(0, list.size - MAX_LISTED)));
         EventFeedOverlay.show(message, top.x, top.y, top.icon, top.type.localizedName,
-            mining ? "ra2ann-miner-color" : "ra2ann-attack-color");
+            mining ? "ra2ann-miner-color" : "ra2ann-attack-color",
+            EventFeedOverlay.teamSource(player == null ? null : player.team()));
 
         long cooldown = Math.max(3, Core.settings.getInt("ra2ann-attack-cooldown", 20)) * 1000L;
         if(!cooldownOk(attackAnnounced, (mining ? "miner:" : "unit:") + top.type.name, cooldown)) return;

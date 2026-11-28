@@ -23,7 +23,7 @@ Mindustry v8/v159 客户端 Java mod:红警2原版副官索菲亚(Zofia)语音�
 - `assets/sounds/ann_*.ogg` — 红警2原版索菲亚固定台词(29 段,与语言无关)
 - `assets/sounds/zh/`、`assets/sounds/en/` — 单位/建筑名 TTS 名称包(各 60 单位 + 231 建筑)
 - `assets/bundles/` — `bundle.properties`(英)/ `bundle_zh_CN.properties`(简中)/ `bundle_zh_TW.properties`(繁中,由简体经 OpenCC 转换),键前缀 `ra2ann.` / `setting.ra2ann-*.name`
-- `icon.png` — 模组图标（1024→512 px 红底八一金星徽，红警2《共和国之辉》风格），由 `tools/icon/make_icon.py` 生成，打包进 jar 根目录（Mindustry 按 `mod.root.child("icon.png")` 读取）
+- `icon.png` — 模组图标（1024→512 px 红底金色镰刀锤子徽，原版红警2苏军风格），由 `tools/icon/make_icon.py` 生成，打包进 jar 根目录（Mindustry 按 `mod.root.child("icon.png")` 读取）
 - `tools/fetch_ra2_voice.py` — 从 HuggingFace 数据集按 HTTP Range 只取需要的索菲亚片段并转 ogg
 - `tools/build_names.py` — 从 `../Mindustry-master/core/assets/bundles` 重建名称词表
 - `tools/generate_voice.py` — edge-tts 生成名称语音(仅名称,固定台词不走 TTS)

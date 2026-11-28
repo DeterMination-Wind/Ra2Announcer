@@ -91,7 +91,7 @@ final class ObjectiveWatch{
         String item = Texts.list(parts, Math.max(0, newly.size - MAX_LISTED));
 
         String message = Core.bundle.format("ra2ann.objective.line", item);
-        EventFeedOverlay.show(message, Float.NaN, Float.NaN, null, item, "ra2ann-info-color");
+        EventFeedOverlay.show(message, Float.NaN, Float.NaN, null, item, "ra2ann-info-color", EventFeedOverlay.mapSource());
         //与“波次清空”同一句原版台词、同一优先级;3 秒冷却避免连锁目标连续完成时刷屏
         Announcer.play(Announcer.P_ALARM, VOICE_COOLDOWN, "ann_objective", "ann_objective");
     }
