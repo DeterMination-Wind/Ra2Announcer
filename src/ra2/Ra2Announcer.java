@@ -5,16 +5,17 @@ import arc.Events;
 import arc.graphics.Color;
 import arc.graphics.Texture;
 import arc.graphics.g2d.TextureRegion;
-import arc.scene.style.Drawable;
-import arc.scene.style.TextureRegionDrawable;
 import arc.scene.Element;
 import arc.scene.event.ChangeListener;
+import arc.scene.style.Drawable;
+import arc.scene.style.TextureRegionDrawable;
 import arc.scene.ui.Image;
 import arc.scene.ui.Label;
 import arc.scene.ui.TextButton;
 import arc.scene.ui.TextField;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
+import arc.struct.IntSet;
 import arc.struct.ObjectMap;
 import arc.struct.ObjectSet;
 import arc.struct.Seq;
@@ -23,6 +24,7 @@ import arc.util.Time;
 import mindustry.content.StatusEffects;
 import mindustry.game.EventType.BlockBuildEndEvent;
 import mindustry.game.EventType.BlockDestroyEvent;
+import mindustry.game.EventType.BuildDamageEvent;
 import mindustry.game.EventType.ConfigEvent;
 import mindustry.game.EventType.LoseEvent;
 import mindustry.game.EventType.ResetEvent;
@@ -90,14 +92,15 @@ public class Ra2Announcer extends Mod{
     private final ObjectSet<PowerGraph> powerGraphs = new ObjectSet<>();
     private final ObjectMap<String, Long> detectedAt = new ObjectMap<>();
     private final ObjectMap<String, TextButton> colorSwatches = new ObjectMap<>();
+    /** 按核心 id 分别记录上次血量比例与告急状态,避免多核心地图只盯着第一个核心 */
+    private final ObjectMap<Integer, Float> lastCoreHealths = new ObjectMap<>();
+    private final IntSet coreCriticalReported = new IntSet();
     private final Interval timer = new Interval(3);
 
     private TextButton nameLangButton;
 
     private boolean waveWarned;
-    private boolean coreCriticalReported;
     private boolean wasWaiting;
-    private float lastCoreHealth = -1f;
     private float lowPowerTicks;
     //0 = 尚未播报:不能用 Long.MIN_VALUE,减法会在首次检查时溢出成负数,导致播报永远被拦下
     private long lastCoreAttackAt = 0L;
@@ -162,8 +165,16 @@ public class Ra2Announcer extends Mod{
             showAtCore("ra2ann.base.line", COOLDOWN_ALERT, "ann_base", "ra2ann-base-color", "ann_base", EventFeedOverlay.serverOrMapSource());
         });
 
-        //核心受击(主机/单人;多人客户端靠血量轮询)
-        Events.run(Trigger.teamCoreDamage, this::playCoreAttack);
+        //精确捕获受袭核心(带具体 CoreBuild,多核心地图下连线直接指向受袭核心)
+        Events.on(BuildDamageEvent.class, e -> {
+            if(player == null || !(e.build instanceof CoreBlock.CoreBuild core)) return;
+            if(core.team != player.team()) return;
+            if(e.source != null && e.source.team == core.team) return;
+            playCoreAttack(core);
+        });
+
+        //核心受击兜底(非子弹伤害如燃烧/溅射触发 Trigger.teamCoreDamage 时,按掉血/受击状态定位真正受袭的核心)
+        Events.run(Trigger.teamCoreDamage, () -> playCoreAttack(findAttackedCore()));
 
         //反应堆过热
         Events.run(Trigger.thoriumReactorOverheat, () -> {
@@ -337,26 +348,37 @@ public class Ra2Announcer extends Mod{
         }
         wasWaiting = waiting;
 
-        //核心血量监测:多人客户端也能触发,不像 Trigger.teamCoreDamage
-        var core = player.team().core();
-        if(core != null){
-            float hp = core.healthf();
-            if(lastCoreHealth >= 0f && hp < lastCoreHealth - 0.02f){
-                playCoreAttack();
-            }
-            lastCoreHealth = hp;
-
-            if(!coreCriticalReported && hp < 0.5f){
-                coreCriticalReported = true;
-                if(Core.settings.getBool("ra2ann-base", true)){
-                    showAtCore("ra2ann.core.critical.line", COOLDOWN_ALERT, "ann_core_critical", "ra2ann-base-color", "ann_core_critical", friendlyTeamSource());
+        //全核心血量监测:多人客户端与多核心地图下都能定位到实际受袭/告急的那一座核心
+        Seq<CoreBlock.CoreBuild> cores = player.team().cores();
+        if(cores != null && !cores.isEmpty()){
+            for(CoreBlock.CoreBuild core : cores){
+                if(core == null || core.dead) continue;
+                float hp = core.healthf();
+                Float prev = lastCoreHealths.get(core.id);
+                if(prev != null && hp < prev - 0.02f){
+                    playCoreAttack(core);
                 }
-            }else if(coreCriticalReported && hp > 0.6f){
-                coreCriticalReported = false;
+                lastCoreHealths.put(core.id, hp);
+
+                if(!coreCriticalReported.contains(core.id) && hp < 0.5f){
+                    coreCriticalReported.add(core.id);
+                    if(Core.settings.getBool("ra2ann-base", true)){
+                        announceAt(Core.bundle.get("ra2ann.core.critical.line", "ann_core_critical"),
+                            core.x, core.y, COOLDOWN_ALERT, "ann_core_critical", "ra2ann-base-color", "ann_core_critical", friendlyTeamSource());
+                    }
+                }else if(coreCriticalReported.contains(core.id) && hp > 0.6f){
+                    coreCriticalReported.remove(core.id);
+                }
+            }
+            if(lastCoreHealths.size > cores.size + 16){
+                lastCoreHealths.clear();
+                for(CoreBlock.CoreBuild core : cores){
+                    if(core != null && !core.dead) lastCoreHealths.put(core.id, core.healthf());
+                }
             }
         }else{
-            lastCoreHealth = -1f;
-            coreCriticalReported = false;
+            lastCoreHealths.clear();
+            coreCriticalReported.clear();
         }
 
         //电力不足:持续缺口(仅主机/单人,电力只在本地模拟)
@@ -386,13 +408,65 @@ public class Ra2Announcer extends Mod{
         }
     }
 
-    private void playCoreAttack(){
+    /** 定位当前受袭的核心:优先选相对上次采样掉血最多的,其次选最近受击(hitTime 最大),最后回退到血量最低或主核心。 */
+    private CoreBlock.CoreBuild findAttackedCore(){
+        if(player == null || player.team() == null) return null;
+        Seq<CoreBlock.CoreBuild> cores = player.team().cores();
+        if(cores == null || cores.isEmpty()) return player.team().core();
+        if(cores.size == 1) return cores.first();
+
+        CoreBlock.CoreBuild bestDropCore = null;
+        float bestDrop = 0f;
+        CoreBlock.CoreBuild bestHitCore = null;
+        float bestHit = 0f;
+        CoreBlock.CoreBuild lowestHpCore = null;
+        float lowestHp = 1f;
+
+        for(CoreBlock.CoreBuild core : cores){
+            if(core == null || core.dead) continue;
+            float hp = core.healthf();
+            Float prev = lastCoreHealths.get(core.id);
+            if(prev != null){
+                float drop = prev - hp;
+                if(drop > bestDrop){
+                    bestDrop = drop;
+                    bestDropCore = core;
+                }
+            }
+            if(core.hitTime > bestHit){
+                bestHit = core.hitTime;
+                bestHitCore = core;
+            }
+            if(hp < lowestHp){
+                lowestHp = hp;
+                lowestHpCore = core;
+            }
+        }
+
+        if(bestDropCore != null) return bestDropCore;
+        if(bestHitCore != null) return bestHitCore;
+        if(lowestHpCore != null) return lowestHpCore;
+        return player.team().core();
+    }
+
+    private void playCoreAttack(CoreBlock.CoreBuild core){
         if(!Core.settings.getBool("ra2ann-base", true) || !Core.settings.getBool("ra2ann-core-damage", true)) return;
         long cooldown = Math.max(5, Core.settings.getInt("ra2ann-core-damage-cooldown", 60)) * 1000L;
         long now = Time.millis();
         if(now - lastCoreAttackAt < cooldown) return;
         lastCoreAttackAt = now;
-        showAtCore("ra2ann.core.attack.line", 0L, "ann_core_attack", "ra2ann-base-color", "ann_core_attack", friendlyTeamSource());
+
+        float x = Float.NaN, y = Float.NaN;
+        if(core != null){
+            x = core.x;
+            y = core.y;
+            lastCoreHealths.put(core.id, core.healthf());
+        }else if(player != null && player.team() != null && player.team().core() != null){
+            x = player.team().core().x;
+            y = player.team().core().y;
+        }
+        announceAt(Core.bundle.get("ra2ann.core.attack.line", "ann_core_attack"), x, y, 0L,
+            "ann_core_attack", "ra2ann-base-color", "ann_core_attack", friendlyTeamSource());
     }
 
     /** 首领波预警:按首领是空中还是地面单位选“空军来袭/装甲营来袭”,再接单位名。 */
@@ -426,11 +500,11 @@ public class Ra2Announcer extends Mod{
         UnitReports.reset();
         UnitWatch.reset();
         detectedAt.clear();
+        lastCoreHealths.clear();
+        coreCriticalReported.clear();
         waveWarned = false;
-        coreCriticalReported = false;
         wasWaiting = false;
         lowPowerTicks = 0f;
-        lastCoreHealth = -1f;
         lastCoreAttackAt = 0L;
         lastTargetDestroyedAt = 0L;
         lastFriendlyHighValueLostAt = 0L;
