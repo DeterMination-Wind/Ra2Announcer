@@ -50,6 +50,7 @@ import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
 import mindustry.ui.dialogs.SettingsMenuDialog;
 import mindustry.world.Block;
+import mindustry.world.blocks.power.NuclearReactor;
 import mindustry.world.blocks.power.PowerGraph;
 import mindustry.world.blocks.storage.CoreBlock;
 import mindustry.world.blocks.units.UnitFactory;
@@ -95,6 +96,11 @@ public class Ra2Announcer extends Mod{
     /** 按核心 id 分别记录上次血量比例与告急状态,避免多核心地图只盯着第一个核心 */
     private final ObjectMap<Integer, Float> lastCoreHealths = new ObjectMap<>();
     private final IntSet coreCriticalReported = new IntSet();
+    /** 按反应堆 id 记录已触发过热警报的本方反应堆,避免重复刷屏与误报敌方反应堆 */
+    private final IntSet reactorOverheatReported = new IntSet();
+    /** 缓存所有 NuclearReactor 方块(含模组扩展),便于直接走 TeamData.getBuildings 索引 */
+    private final Seq<NuclearReactor> reactorBlocks = new Seq<>();
+    private boolean reactorBlocksLoaded;
     private final Interval timer = new Interval(3);
 
     private TextButton nameLangButton;
@@ -104,6 +110,8 @@ public class Ra2Announcer extends Mod{
     private float lowPowerTicks;
     //0 = 尚未播报:不能用 Long.MIN_VALUE,减法会在首次检查时溢出成负数,导致播报永远被拦下
     private long lastCoreAttackAt = 0L;
+    /** 上次我方反应堆过热播报时间(毫秒),同时节流卡片与语音 */
+    private long lastReactorAlertAt = 0L;
     /** 上次敌方高价值/自选目标摧毁语音时间(毫秒),由“高价值/自选目标摧毁播报间隔”节流 */
     private long lastTargetDestroyedAt = 0L;
     /** 上次我方高价值目标被摧毁语音时间(毫秒),与敌方高价值目标独立节流 */
@@ -176,11 +184,8 @@ public class Ra2Announcer extends Mod{
         //核心受击兜底(非子弹伤害如燃烧/溅射触发 Trigger.teamCoreDamage 时,按掉血/受击状态定位真正受袭的核心)
         Events.run(Trigger.teamCoreDamage, () -> playCoreAttack(findAttackedCore()));
 
-        //反应堆过热
-        Events.run(Trigger.thoriumReactorOverheat, () -> {
-            if(!Core.settings.getBool("ra2ann-base", true)) return;
-            showAtCore("ra2ann.reactor.line", COOLDOWN_ALERT, "ann_reactor", "ra2ann-base-color", "ann_reactor", friendlyTeamSource());
-        });
+        //反应堆过热改在 update() 里按 player.team() 的建筑单独监测:
+        //原版 Trigger.thoriumReactorOverheat 不区分阵营(敌方反应堆过热也会触发)且在客户端 kill() 无效时会每帧刷屏。
 
         Events.on(UnitDestroyEvent.class, e -> {
             if(e.unit == null) return;
@@ -379,10 +384,12 @@ public class Ra2Announcer extends Mod{
         }else{
             lastCoreHealths.clear();
             coreCriticalReported.clear();
+        reactorOverheatReported.clear();
         }
 
-        //电力不足:持续缺口(仅主机/单人,电力只在本地模拟)
+        //我方反应堆过热(按 NuclearReactor 类型索引扫描) + 电力不足监测
         if(Core.settings.getBool("ra2ann-base", true)){
+            checkReactors();
             float deficit = 0f;
             var data = player.team().data();
             if(data != null){
@@ -404,6 +411,45 @@ public class Ra2Announcer extends Mod{
                 }
             }else{
                 lowPowerTicks = 0f;
+            }
+        }
+    }
+
+    private void ensureReactorBlocks(){
+        if(reactorBlocksLoaded) return;
+        reactorBlocksLoaded = true;
+        reactorBlocks.clear();
+        if(content == null || content.blocks() == null) return;
+        for(Block block : content.blocks()){
+            if(block instanceof NuclearReactor reactor){
+                reactorBlocks.add(reactor);
+            }
+        }
+    }
+
+    /** 按 NuclearReactor 方块类型直接查 TeamData 索引,只遍历本方反应堆,不扫描无关建筑。 */
+    private void checkReactors(){
+        if(player == null || player.team() == null) return;
+        var data = player.team().data();
+        if(data == null) return;
+        ensureReactorBlocks();
+        for(NuclearReactor block : reactorBlocks){
+            Seq<Building> list = data.getBuildings(block);
+            if(list == null || list.isEmpty()) continue;
+            float threshold = Math.max(0.5f, block.flashThreshold);
+            for(Building b : list){
+                if(!(b instanceof NuclearReactor.NuclearReactorBuild reactor) || reactor.dead) continue;
+                if(!reactorOverheatReported.contains(reactor.id) && reactor.heat >= threshold){
+                    reactorOverheatReported.add(reactor.id);
+                    long now = Time.millis();
+                    if(now - lastReactorAlertAt >= COOLDOWN_ALERT){
+                        lastReactorAlertAt = now;
+                        announceAt(Core.bundle.get("ra2ann.reactor.line", "ann_reactor"),
+                            reactor.x, reactor.y, 0L, "ann_reactor", "ra2ann-base-color", "ann_reactor", friendlyTeamSource());
+                    }
+                }else if(reactorOverheatReported.contains(reactor.id) && reactor.heat < threshold * 0.6f){
+                    reactorOverheatReported.remove(reactor.id);
+                }
             }
         }
     }
@@ -506,6 +552,7 @@ public class Ra2Announcer extends Mod{
         wasWaiting = false;
         lowPowerTicks = 0f;
         lastCoreAttackAt = 0L;
+        lastReactorAlertAt = 0L;
         lastTargetDestroyedAt = 0L;
         lastFriendlyHighValueLostAt = 0L;
         EventFeedOverlay.clear();
