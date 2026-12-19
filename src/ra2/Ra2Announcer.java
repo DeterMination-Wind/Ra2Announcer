@@ -202,14 +202,14 @@ public class Ra2Announcer extends Mod{
             EventFeedOverlay.Source source = EventFeedOverlay.teamSource(e.unit.team);
             if(e.unit.isBoss() && Core.settings.getBool("ra2ann-boss", true)){
                 String name = e.unit.type.localizedName;
-                showCard(Core.bundle.format("ra2ann.boss.kill.line", name), e.unit.x, e.unit.y, e.unit.type.uiIcon, name, "ra2ann-attack-color", source);
+                EventFeedOverlay.show(Core.bundle.format("ra2ann.boss.kill.line", name), e.unit.x, e.unit.y, e.unit.type.uiIcon, name, "ra2ann-attack-color", source);
                 Announcer.chain(Announcer.P_ALARM, COOLDOWN_ALERT, "ann_boss_kill", "ann_boss_kill", nameKey(e.unit.type));
                 return;
             }
             if(watchKill(e.unit)) return;
             if(highValueMatches(e.unit)){
                 String name = e.unit.type.localizedName;
-                showCard(Core.bundle.format("ra2ann.high.value.unit", name), e.unit.x, e.unit.y, e.unit.type.uiIcon, name, "ra2ann-high-value-color", source);
+                EventFeedOverlay.show(Core.bundle.format("ra2ann.high.value.unit", name), e.unit.x, e.unit.y, e.unit.type.uiIcon, name, "ra2ann-high-value-color", source);
                 announceTargetDestroyed(nameKey(e.unit.type));
             }
         });
@@ -236,7 +236,7 @@ public class Ra2Announcer extends Mod{
             if(!highValueMatches(build)) return;
             if(!cooldownOk("block:" + build.block.name)) return;
             String name = build.block.localizedName;
-            showCard(Core.bundle.format("ra2ann.high.value.block.detected", name), build.x, build.y, build.block.uiIcon, name,
+            EventFeedOverlay.show(Core.bundle.format("ra2ann.high.value.block.detected", name), build.x, build.y, build.block.uiIcon, name,
                 "ra2ann-high-value-color", EventFeedOverlay.teamSource(build.team));
             Announcer.chain(Announcer.P_ALARM, 0L, null, "ann_high_value_block", blockKey(build.block));
         });
@@ -255,13 +255,13 @@ public class Ra2Announcer extends Mod{
             EventFeedOverlay.Source source = EventFeedOverlay.teamSource(build.team);
             if(build instanceof CoreBlock.CoreBuild && Core.settings.getBool("ra2ann-enemy-base", true)){
                 String name = build.block.localizedName;
-                showCard(Core.bundle.format("ra2ann.enemy.base.line", name), e.tile.worldx(), e.tile.worldy(), build.block.uiIcon, name, "ra2ann-attack-color", source);
+                EventFeedOverlay.show(Core.bundle.format("ra2ann.enemy.base.line", name), e.tile.worldx(), e.tile.worldy(), build.block.uiIcon, name, "ra2ann-attack-color", source);
                 Announcer.chain(Announcer.P_ALARM, COOLDOWN_ALERT, "ann_enemy_base", "ann_enemy_base", blockKey(build.block));
                 return;
             }
             if(highValueMatches(build)){
                 String name = build.block.localizedName;
-                showCard(Core.bundle.format("ra2ann.high.value.block", name), e.tile.worldx(), e.tile.worldy(), build.block.uiIcon, name, "ra2ann-high-value-color", source);
+                EventFeedOverlay.show(Core.bundle.format("ra2ann.high.value.block", name), e.tile.worldx(), e.tile.worldy(), build.block.uiIcon, name, "ra2ann-high-value-color", source);
                 announceTargetDestroyed(blockKey(build.block));
             }
         });
@@ -280,12 +280,12 @@ public class Ra2Announcer extends Mod{
 
             if(unit == null){
                 String factoryName = build.block.localizedName;
-                showCard(Core.bundle.format("ra2ann.cancel.line", factoryName), build.x, build.y, build.block.uiIcon, factoryName, "ra2ann-factory-color", source);
+                EventFeedOverlay.show(Core.bundle.format("ra2ann.cancel.line", factoryName), build.x, build.y, build.block.uiIcon, factoryName, "ra2ann-factory-color", source);
                 Announcer.play(Announcer.P_INFO, 6_000L, "ann_cancel", "ann_cancel");
                 return;
             }
             String name = unit.localizedName;
-            showCard(Core.bundle.format("ra2ann.training.line", name), build.x, build.y, unit.uiIcon, name, "ra2ann-factory-color", source);
+            EventFeedOverlay.show(Core.bundle.format("ra2ann.training.line", name), build.x, build.y, unit.uiIcon, name, "ra2ann-factory-color", source);
             Announcer.chain(Announcer.P_INFO, 6_000L, "ann_training", "ann_training", nameKey(unit));
         });
 
@@ -307,13 +307,13 @@ public class Ra2Announcer extends Mod{
         Events.on(SectorInvasionEvent.class, e -> {
             if(!Core.settings.getBool("ra2ann-campaign", true)) return;
             String name = sectorName(e.sector);
-            showCard(Core.bundle.format("ra2ann.sector.line", name), Float.NaN, Float.NaN, null, name, "ra2ann-info-color", EventFeedOverlay.mapSource());
+            EventFeedOverlay.show(Core.bundle.format("ra2ann.sector.line", name), Float.NaN, Float.NaN, null, name, "ra2ann-info-color", EventFeedOverlay.mapSource());
             Announcer.play(Announcer.P_ALARM, COOLDOWN_ALERT, "ann_sector", "ann_sector");
         });
         Events.on(SectorCaptureEvent.class, e -> {
             if(!Core.settings.getBool("ra2ann-campaign", true)) return;
             String name = sectorName(e.sector);
-            showCard(Core.bundle.format("ra2ann.sector.captured.line", name), Float.NaN, Float.NaN, null, name, "ra2ann-info-color", EventFeedOverlay.mapSource());
+            EventFeedOverlay.show(Core.bundle.format("ra2ann.sector.captured.line", name), Float.NaN, Float.NaN, null, name, "ra2ann-info-color", EventFeedOverlay.mapSource());
             Announcer.play(Announcer.P_ALARM, COOLDOWN_ALERT, "ann_sector_captured", "ann_sector_captured");
         });
 
@@ -555,6 +555,7 @@ public class Ra2Announcer extends Mod{
         lastReactorAlertAt = 0L;
         lastTargetDestroyedAt = 0L;
         lastFriendlyHighValueLostAt = 0L;
+        AnnouncementHistory.nextRound();
         EventFeedOverlay.clear();
     }
 
@@ -577,7 +578,7 @@ public class Ra2Announcer extends Mod{
         if(!cooldownOk("unit:" + unit.type.name)) return;
 
         String name = unit.type.localizedName;
-        showCard(Core.bundle.format("ra2ann.high.value.unit.detected", name), x, y, unit.type.uiIcon, name,
+        EventFeedOverlay.show(Core.bundle.format("ra2ann.high.value.unit.detected", name), x, y, unit.type.uiIcon, name,
             "ra2ann-high-value-color", EventFeedOverlay.teamSource(unit.team));
         Announcer.chain(Announcer.P_ALARM, 0L, null, categoryLine(unit.type), nameKey(unit.type));
     }
@@ -588,7 +589,7 @@ public class Ra2Announcer extends Mod{
         if(!cooldownOk("watch:" + unit.type.name)) return true;
 
         String name = unit.type.localizedName;
-        showCard(Core.bundle.format("ra2ann.watch.unit.detected", name), x, y, unit.type.uiIcon, name,
+        EventFeedOverlay.show(Core.bundle.format("ra2ann.watch.unit.detected", name), x, y, unit.type.uiIcon, name,
             "ra2ann-high-value-color", EventFeedOverlay.teamSource(unit.team));
         Announcer.chain(Announcer.P_ALARM, 0L, null, categoryLine(unit.type), nameKey(unit.type));
         return true;
@@ -600,7 +601,7 @@ public class Ra2Announcer extends Mod{
         if(!cooldownOk("watchkill:" + unit.type.name)) return true;
 
         String name = unit.type.localizedName;
-        showCard(Core.bundle.format("ra2ann.watch.unit.destroyed", name), unit.x, unit.y, unit.type.uiIcon, name,
+        EventFeedOverlay.show(Core.bundle.format("ra2ann.watch.unit.destroyed", name), unit.x, unit.y, unit.type.uiIcon, name,
             "ra2ann-high-value-color", EventFeedOverlay.teamSource(unit.team));
         announceTargetDestroyed(nameKey(unit.type));
         return true;
@@ -614,7 +615,7 @@ public class Ra2Announcer extends Mod{
         if(!Core.settings.getBool("ra2ann-friendly-high-value-loss", true)) return false;
         if(!highValueRuleMatches(unit)) return false;
         String name = unit.type.localizedName;
-        showCard(Core.bundle.format("ra2ann.friendly.high.value.unit", name), unit.x, unit.y, unit.type.uiIcon, name,
+        EventFeedOverlay.show(Core.bundle.format("ra2ann.friendly.high.value.unit", name), unit.x, unit.y, unit.type.uiIcon, name,
             "ra2ann-friendly-high-value-color", EventFeedOverlay.teamSource(unit.team));
         announceFriendlyHighValueLost("ann_unit_lost", nameKey(unit.type));
         return true;
@@ -628,7 +629,7 @@ public class Ra2Announcer extends Mod{
         if(!Core.settings.getBool("ra2ann-friendly-high-value-loss", true)) return false;
         if(!highValueRuleMatches(build)) return false;
         String name = build.block.localizedName;
-        showCard(Core.bundle.format("ra2ann.friendly.high.value.block", name), x, y, build.block.uiIcon, name,
+        EventFeedOverlay.show(Core.bundle.format("ra2ann.friendly.high.value.block", name), x, y, build.block.uiIcon, name,
             "ra2ann-friendly-high-value-color", EventFeedOverlay.teamSource(build.team));
         announceFriendlyHighValueLost("ann_structure_lost", blockKey(build.block));
         return true;
@@ -829,18 +830,13 @@ public class Ra2Announcer extends Mod{
     }
 
     private void announceAt(String message, float x, float y, long cooldown, String sound, String colorKey, String cooldownKey, EventFeedOverlay.Source source, String... nameClips){
-        showCard(message, x, y, null, null, colorKey, source);
+        EventFeedOverlay.show(message, x, y, null, null, colorKey, source);
         Seq<String> keys = new Seq<>();
         keys.add(sound);
         for(String clip : nameClips){
             if(clip != null) keys.add(clip);
         }
         Announcer.chain(Announcer.P_ALARM, cooldown, cooldownKey, keys.toArray(String.class));
-    }
-
-    private void showCard(String message, float x, float y, TextureRegion icon, String markerText, String colorKey, EventFeedOverlay.Source source){
-        if(!Announcer.enabled() || !state.isGame()) return;
-        EventFeedOverlay.show(message, x, y, icon, markerText, colorKey, source);
     }
 
     //endregion
@@ -850,6 +846,9 @@ public class Ra2Announcer extends Mod{
     /** Neon aggregation contract: the settings page is built here so Neon can absorb it. */
     public void bekBuildSettings(SettingsMenuDialog.SettingsTable table){
         table.checkPref("ra2ann-enabled", true);
+        SettingsRows.custom(table, t -> t.button(Core.bundle.get("ra2ann.history.title"), Icon.list,
+            () -> new HistoryDialog().show()).height(45f).growX().padTop(7f).row());
+        table.checkPref("ra2ann-history-button", true);
 
         SettingsRows.title(table, "ra2ann.category.voice");
         nameLangRow(table);
@@ -929,7 +928,7 @@ public class Ra2Announcer extends Mod{
         SettingsRows.custom(table, t -> t.button(Core.bundle.get("ra2ann.test", "Test announcement"), () -> {
             String[] keys = Announcer.FIXED_LINES;
             String key = keys[(int)(Math.random() * keys.length)];
-            showCard(Core.bundle.get("ra2ann.test.line", key), Float.NaN, Float.NaN, null, null, null, EventFeedOverlay.systemSource());
+            EventFeedOverlay.show(Core.bundle.get("ra2ann.test.line", key), Float.NaN, Float.NaN, null, null, null, EventFeedOverlay.systemSource());
             Announcer.play(Announcer.P_INFO, 0L, null, key);
         }).width(220f).padTop(8f).row());
     }

@@ -48,6 +48,14 @@ All fixed lines are original Red Alert 2 recordings (Zofia, 29 clips); unit and 
 - **The voice only sets the mood**: by default it plays the fixed Zofia line and **does not read specific names**, which keeps announcements short; enable "voice reads specific names" to append the name.
 - **Rule of thumb**: every announcement must land its card text first and only then consider the voice; anything whose detail can only be heard in the voice is considered a bug. This has already fixed boss warnings, factory cancels and research unlocks, wave reports now include the wave number, and rally counts are no longer counted twice or three times by the 24-tick scan window.
 
+## RA2 Central Monitor
+
+Click **RA2** on the left side of the HUD or open **Settings → RA2 Announcer (Sophia) → RA2 Central Monitor**. The HUD button can be hidden separately. The monitor works in vanilla Mindustry and MindustryX and keeps its own history and limit.
+
+- Each text report gets one entry, even when identical cards merge, audio is throttled, or cards and markers are hidden. Batches such as production or damage count as one report each.
+- Newest reports appear first. Search by message, map or source, copy a message, or click coordinates to move the camera during the same round. Previous rounds remain readable after map changes and restarts of a match.
+- The default is **500 reports**. Click the count at the top right to set a limit of **1–9999**. Excess reports are removed immediately, oldest first. The limit persists across sessions. The history clears when the client exits.
+
 ## Designed Against Announcement Spam
 
 1. **One announcement at a time**: all voice goes through the weighted chains in `Announcer`, with a forced silence gap between chains (the "minimum gap between announcements" setting, default 2 seconds).
@@ -101,6 +109,7 @@ Source: [HuggingFace `kingsznhone/Red-Alert-2-Full-Voice-Data`](https://huggingf
 Prerequisites: **Java 17+**; the workspace Mindustry sources (or the JitPack fallback) for compilation; for the Android side a local D8 (`D8_PATH`, `ANDROID_SDK_ROOT` or `ANDROID_HOME`).
 
 ```powershell
+./gradlew historyTest # Announcement history regression test
 ./gradlew classes     # quick compile check
 ./gradlew deploy      # build/libs/Ra2Announcer.jar + dist/Ra2Announcer.jar (desktop + Android, with classes.dex)
 ./gradlew build       # additionally produces 构建/Ra2Announcer/Ra2Announcer-dev.jar

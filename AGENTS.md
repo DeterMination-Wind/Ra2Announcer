@@ -10,6 +10,8 @@ Mindustry v8/v159 客户端 Java mod:红警2原版副官索菲亚(Zofia)语音�
   - `Ra2Announcer.java` 主类:`Mod` 入口、事件编排、设置页(`bekBuildSettings`)、颜色编辑器、高价值目标与自选单位判定、`categoryLine()` 兵种分类台词
   - `Announcer.java` 声音库 + 权重链调度 + 全局限流(最小间隔、真实时长排期、同片段最短重播)
   - `EventFeedOverlay.java` 右侧卡片/浮标/连线(+ 同消息去重);卡片底色按小类可单独设置、未设置时回落到警报/情报两档,绘制为 RA2 风格面板(渐变底 + 近黑外框 + 内侧斜切高光)
+  - `AnnouncementHistory.java` 独立的本次运行播报历史，默认 500 条，可调 1–9999 条。统一在 `EventFeedOverlay.show` 的显示开关和卡片去重前逐条记录。换局只更新局次标识，以免旧坐标误定位。
+  - `HistoryDialog.java` 中央监控室，战局左侧 RA2 按钮与设置页共用入口，支持搜索、分页、复制、定位、容量设置与清空。
   - `ThreatScanner.java` 敌方集结聚类与核心威胁(按同步终点聚类,不依赖 `CommandAI.group`)
   - `ControlWatch.java` 单控检测(`UnitControlEvent` / `BuildingCommandEvent`)
   - `UnitWatch.java` 指挥模式“监控此单位”:逐帧采样 `unit.controller()` 记录操控者,被操控时死亡则横幅 + 卡片 + 台词播报最近两人;菜单行经反射包一层 `PlacementFragment.rebuildCommand` 注入
@@ -33,6 +35,7 @@ Mindustry v8/v159 客户端 Java mod:红警2原版副官索菲亚(Zofia)语音�
 ## 构建命令
 
 ```powershell
+./gradlew historyTest # 无窗口测试播报留存、上限与跨局定位保护，已接入 check
 ./gradlew classes     # 快速编译检查
 ./gradlew deploy      # build/libs/Ra2Announcer.jar、dist/Ra2Announcer.jar(桌面+安卓,含 classes.dex)
 ./gradlew build       # 额外经 finalizedBy 产出 构建/Ra2Announcer/Ra2Announcer-dev.jar
@@ -41,6 +44,7 @@ python tools/verify_pack.py
 
 - 依赖解析:优先本地源码产物(`../Mindustry-master/core/build/classes/java/main` + `../Arc/arc-core/build/libs/arc-core-1.0.jar`),否则 JitPack `com.github.Anuken.MindustryJitpack:core:v159`。
 - D8 查找:`D8_PATH` → `ANDROID_SDK_ROOT`/`ANDROID_HOME` → 工作区根 `commandlinetools-win-*/cmdline-tools/bin/d8.bat`。
+- D8 打包时将 Mindustry 核心类放在 classpath 上。D8 所在 SDK 的 `platforms` 有多个 Android 平台时，使用最高已安装数字版本的 `android.jar` 作为库。
 - Java 17(`--release 17`),源码 UTF-8。jar 内资源布局是 `sounds/`、`bundles/`(与已发布的 v1.0.1 jar 一致,不要改成 `assets/` 前缀)。
 
 ## 代码约束
@@ -70,6 +74,7 @@ python tools/verify_pack.py
 8. 打开设置页确认 5 个分区标题、“颜色”区说明行与 16 行颜色(警报/情报两档默认底色各 1 个色块 + 14 个小类各 2 个色块:左强调色、右卡片底色),点开可改色且保存后所有色块文字/颜色立即更新;改警报/情报默认底色后,没有单独底色的小类底色色块同步变化;小类底色编辑器里的“跟随默认”删除覆盖值并立即回落 —— 原版与 MindustryX 都要过(设置表重建时最容易被抹掉)。
 9. 在有 objective 的地图完成一个目标:卡片为灰底“地图目标完成:目标文本”、语音播“Objective complete”;载入已经完成目标的存档不补播;关掉“地图目标完成”开关后不再播报。
 10. 指挥模式只选中一个单位,点菜单里的“监控此单位”(位置在原版指挥表的单位列表/指令行下方,与 MindustryX 的“低血量单位”行同级):状态显示“监控中:单位名”;让两名玩家先后接管该单位、最后一名玩家操控时把单位打死 —— 顶部弹出“监控单位死亡”横幅,内容为 `操控者玩家2(30s前)->玩家1`(后一名操控者播报当前昵称,前一名带停止操控至今的时间),右侧卡片同文并指向死亡位置,语音播“Unit lost”;把“监控昵称截断长度”调小后昵称按字符截断并带省略号;单位未被操控时死亡不播报;换关/重开地图后监控状态与横幅清空;原版与 MindustryX 都要验证菜单行存在且不重复。
+11. 在战局中关闭卡片、浮标及原版提示框，连续点两次测试播报。用设置页和战局左侧 RA2 按钮打开中央监控室，确认出现两条独立记录。调低上限只保留最新记录，换图后旧记录可查且无法定位。关闭战局按钮后设置页入口仍可用。
 
 ## 提交约定
 

@@ -22,6 +22,7 @@ import arc.util.Align;
 import arc.util.Time;
 import arc.util.pooling.Pools;
 import mindustry.game.Team;
+import mindustry.gen.Icon;
 import mindustry.graphics.Layer;
 import mindustry.ui.Fonts;
 import mindustry.ui.Styles;
@@ -148,7 +149,11 @@ public final class EventFeedOverlay{
     }
 
     static void show(String message, float worldX, float worldY, TextureRegion icon, String markerText, String colorKey, Source source){
+        if(!Announcer.enabled() || state == null || !state.isGame()) return;
         if(message == null || message.trim().isEmpty()) return;
+
+        // 先逐条留存。卡片续期、关闭显示和语音限流都不影响历史。
+        AnnouncementHistory.record(message, worldX, worldY, colorKey, source);
 
         boolean cards = Core.settings.getBool("ra2ann-ui-enabled", true);
         boolean markers = Core.settings.getBool("ra2ann-marker-enabled", true);
@@ -372,6 +377,11 @@ public final class EventFeedOverlay{
             addChild(connections);
             addChild(markers);
             addChild(cards);
+            fill(t -> {
+                t.left().visible(() -> activeGame() && Announcer.enabled() && Core.settings.getBool("ra2ann-history-button", true));
+                t.button("RA2", Icon.list, Styles.cleart, 20f, () -> new HistoryDialog().show())
+                    .size(80f, 42f).padLeft(4f).tooltip(Core.bundle.get("ra2ann.history.title"));
+            });
         }
 
         void add(Entry entry){
