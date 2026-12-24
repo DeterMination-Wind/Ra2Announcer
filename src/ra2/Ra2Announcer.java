@@ -82,8 +82,8 @@ public class Ra2Announcer extends Mod{
 
     private static final long COOLDOWN_ALERT = 30_000L;
     private static final long COOLDOWN_DETECT = 30_000L;
-    /** 默认高价值规则:两种星球的 T4/T5 都是主力/顶级单位(Erekir 的 T5 是领主/天帝/悲怆) */
-    private static final String HIGH_VALUE_DEFAULT = "core,boss,t4,t5";
+    /** 默认高价值规则:核心/首领/T4/T5,外加关键建筑、T4 单位与高阶处理器/组装厂 */
+    private static final String HIGH_VALUE_DEFAULT = "core,boss,t5,t4,block:scathe,block:malign,block:foreshadow,block:smite,block:tetrative-reconstructor,block:exponential-reconstructor,unit:arkyid,unit:vela,unit:scepter,block:flux-reactor,block:neoplasia-reactor,unit:aegires,unit:sei,unit:quad,unit:antumbra,block:impact-reactor,block:tank-assembler,block:ship-assembler,block:mech-assembler,block:basic-assembler-module,block:logic-processor,block:hyper-processor";
 
     private static final String[] colorPresets = {
         "ef3d46", "b51f2a", "ff7e46", "ffb347", "ffd166", "a3e048", "4ce0c8",
